@@ -1,0 +1,459 @@
+{
+  "label": "SIMULATED CSI \u2014 pipeline-logic verification, not real-world RF accuracy",
+  "config": {
+    "seed": 42,
+    "frames": 12000,
+    "sample_rate_hz": 20.0,
+    "duration_s": 600.0,
+    "calibration_s": 30.0,
+    "window_frames": 100,
+    "step_frames": 10,
+    "grace_s": 5.0,
+    "decisions": 1140,
+    "raw_detector_events": 135
+  },
+  "timeline": [
+    {
+      "start_s": 0,
+      "end_s": 120,
+      "scenario": "empty_room",
+      "ground_truth": "empty",
+      "acceptable": [
+        "empty"
+      ]
+    },
+    {
+      "start_s": 120,
+      "end_s": 130,
+      "scenario": "walking",
+      "ground_truth": "person enters",
+      "acceptable": [
+        "intrusion_alert",
+        "movement"
+      ]
+    },
+    {
+      "start_s": 130,
+      "end_s": 240,
+      "scenario": "person_still",
+      "ground_truth": "person still",
+      "acceptable": [
+        "presence_still"
+      ]
+    },
+    {
+      "start_s": 240,
+      "end_s": 330,
+      "scenario": "walking",
+      "ground_truth": "walking",
+      "acceptable": [
+        "movement"
+      ]
+    },
+    {
+      "start_s": 330,
+      "end_s": 340,
+      "scenario": "walking",
+      "ground_truth": "person leaves",
+      "acceptable": [
+        "movement"
+      ]
+    },
+    {
+      "start_s": 340,
+      "end_s": 450,
+      "scenario": "empty_room",
+      "ground_truth": "empty",
+      "acceptable": [
+        "empty"
+      ]
+    },
+    {
+      "start_s": 450,
+      "end_s": 510,
+      "scenario": "intrusion",
+      "ground_truth": "intrusion",
+      "acceptable": [
+        "intrusion_alert",
+        "movement"
+      ]
+    },
+    {
+      "start_s": 510,
+      "end_s": 540,
+      "scenario": "empty_room",
+      "ground_truth": "empty",
+      "acceptable": [
+        "empty"
+      ]
+    },
+    {
+      "start_s": 540,
+      "end_s": 600,
+      "scenario": "device_anomaly",
+      "ground_truth": "device anomaly",
+      "acceptable": [
+        "device_anomaly"
+      ]
+    }
+  ],
+  "metrics": {
+    "overall_accuracy_all": 0.970175,
+    "correct_all": 1106,
+    "overall_accuracy_grace_excluded": 1.0,
+    "scored_decisions": 1060,
+    "correct_decisions": 1060,
+    "segments": [
+      {
+        "start_s": 0,
+        "end_s": 120,
+        "ground_truth": "empty",
+        "acceptable": [
+          "empty"
+        ],
+        "decisions": 180,
+        "scored_decisions": 180,
+        "correct": 180,
+        "accuracy": 1.0,
+        "classification_counts_scored": {
+          "empty": 180
+        },
+        "anomaly_mean": 0.08,
+        "anomaly_max": 0.1
+      },
+      {
+        "start_s": 120,
+        "end_s": 130,
+        "ground_truth": "person enters",
+        "acceptable": [
+          "intrusion_alert",
+          "movement"
+        ],
+        "decisions": 20,
+        "scored_decisions": 10,
+        "correct": 10,
+        "accuracy": 1.0,
+        "classification_counts_scored": {
+          "movement": 10
+        },
+        "anomaly_mean": 5.8,
+        "anomaly_max": 7.86
+      },
+      {
+        "start_s": 130,
+        "end_s": 240,
+        "ground_truth": "person still",
+        "acceptable": [
+          "presence_still"
+        ],
+        "decisions": 220,
+        "scored_decisions": 210,
+        "correct": 210,
+        "accuracy": 1.0,
+        "classification_counts_scored": {
+          "presence_still": 210
+        },
+        "anomaly_mean": 7.79,
+        "anomaly_max": 7.84
+      },
+      {
+        "start_s": 240,
+        "end_s": 330,
+        "ground_truth": "walking",
+        "acceptable": [
+          "movement"
+        ],
+        "decisions": 180,
+        "scored_decisions": 170,
+        "correct": 170,
+        "accuracy": 1.0,
+        "classification_counts_scored": {
+          "movement": 170
+        },
+        "anomaly_mean": 7.81,
+        "anomaly_max": 7.9
+      },
+      {
+        "start_s": 330,
+        "end_s": 340,
+        "ground_truth": "person leaves",
+        "acceptable": [
+          "movement"
+        ],
+        "decisions": 20,
+        "scored_decisions": 10,
+        "correct": 10,
+        "accuracy": 1.0,
+        "classification_counts_scored": {
+          "movement": 10
+        },
+        "anomaly_mean": 7.8,
+        "anomaly_max": 7.87
+      },
+      {
+        "start_s": 340,
+        "end_s": 450,
+        "ground_truth": "empty",
+        "acceptable": [
+          "empty"
+        ],
+        "decisions": 220,
+        "scored_decisions": 210,
+        "correct": 210,
+        "accuracy": 1.0,
+        "classification_counts_scored": {
+          "empty": 210
+        },
+        "anomaly_mean": 0.22,
+        "anomaly_max": 7.04
+      },
+      {
+        "start_s": 450,
+        "end_s": 510,
+        "ground_truth": "intrusion",
+        "acceptable": [
+          "intrusion_alert",
+          "movement"
+        ],
+        "decisions": 120,
+        "scored_decisions": 110,
+        "correct": 110,
+        "accuracy": 1.0,
+        "classification_counts_scored": {
+          "movement": 110
+        },
+        "anomaly_mean": 7.44,
+        "anomaly_max": 7.93
+      },
+      {
+        "start_s": 510,
+        "end_s": 540,
+        "ground_truth": "empty",
+        "acceptable": [
+          "empty"
+        ],
+        "decisions": 60,
+        "scored_decisions": 50,
+        "correct": 50,
+        "accuracy": 1.0,
+        "classification_counts_scored": {
+          "empty": 50
+        },
+        "anomaly_mean": 0.56,
+        "anomaly_max": 7.0
+      },
+      {
+        "start_s": 540,
+        "end_s": 600,
+        "ground_truth": "device anomaly",
+        "acceptable": [
+          "device_anomaly"
+        ],
+        "decisions": 120,
+        "scored_decisions": 110,
+        "correct": 110,
+        "accuracy": 1.0,
+        "classification_counts_scored": {
+          "device_anomaly": 110
+        },
+        "anomaly_mean": 15.02,
+        "anomaly_max": 15.62
+      }
+    ],
+    "latencies": [
+      {
+        "event": "person entry",
+        "onset_s": 120,
+        "detected_as": "first movement/alert",
+        "detected_at_s": 121.45,
+        "latency_s": 1.45
+      },
+      {
+        "event": "person entry (alert)",
+        "onset_s": 120,
+        "detected_as": "intrusion alert",
+        "detected_at_s": 121.95,
+        "latency_s": 1.95
+      },
+      {
+        "event": "person settles still",
+        "onset_s": 130,
+        "detected_as": "presence_still",
+        "detected_at_s": 133.95,
+        "latency_s": 3.95
+      },
+      {
+        "event": "walking starts",
+        "onset_s": 240,
+        "detected_as": "movement",
+        "detected_at_s": 241.45,
+        "latency_s": 1.45
+      },
+      {
+        "event": "room empty again",
+        "onset_s": 340,
+        "detected_as": "empty",
+        "detected_at_s": 343.95,
+        "latency_s": 3.95
+      },
+      {
+        "event": "INTRUSION entry",
+        "onset_s": 450,
+        "detected_as": "intrusion alert",
+        "detected_at_s": 452.45,
+        "latency_s": 2.45
+      },
+      {
+        "event": "intruder left / empty",
+        "onset_s": 510,
+        "detected_as": "empty",
+        "detected_at_s": 513.95,
+        "latency_s": 3.95
+      },
+      {
+        "event": "device anomaly onset",
+        "onset_s": 540,
+        "detected_as": "device_anomaly",
+        "detected_at_s": 543.45,
+        "latency_s": 3.45
+      }
+    ],
+    "false_positives": {
+      "quiet_decisions_scored": 650,
+      "empty_decisions_scored": 440,
+      "still_decisions_scored": 210,
+      "false_alerts_intrusion_or_device": 0,
+      "false_nonempty_during_empty": 0,
+      "false_nonstill_during_still": 0,
+      "false_alert_rate_per_hour": 0.0,
+      "examples": [],
+      "stray_intrusion_alert_decisions_outside_entries": 0
+    },
+    "event_log": [
+      {
+        "t": 30.45,
+        "classification": "empty",
+        "anomaly_score": 0.073,
+        "ground_truth": "empty"
+      },
+      {
+        "t": 121.45,
+        "classification": "movement",
+        "anomaly_score": 1.146,
+        "ground_truth": "person enters"
+      },
+      {
+        "t": 121.95,
+        "classification": "intrusion_alert",
+        "anomaly_score": 1.969,
+        "ground_truth": "person enters"
+      },
+      {
+        "t": 124.45,
+        "classification": "movement",
+        "anomaly_score": 7.019,
+        "ground_truth": "person enters"
+      },
+      {
+        "t": 133.95,
+        "classification": "presence_still",
+        "anomaly_score": 7.774,
+        "ground_truth": "person still"
+      },
+      {
+        "t": 241.45,
+        "classification": "movement",
+        "anomaly_score": 7.792,
+        "ground_truth": "walking"
+      },
+      {
+        "t": 343.95,
+        "classification": "empty",
+        "anomaly_score": 0.67,
+        "ground_truth": "empty"
+      },
+      {
+        "t": 451.95,
+        "classification": "movement",
+        "anomaly_score": 1.381,
+        "ground_truth": "intrusion"
+      },
+      {
+        "t": 452.45,
+        "classification": "intrusion_alert",
+        "anomaly_score": 2.358,
+        "ground_truth": "intrusion"
+      },
+      {
+        "t": 454.45,
+        "classification": "movement",
+        "anomaly_score": 6.535,
+        "ground_truth": "intrusion"
+      },
+      {
+        "t": 513.95,
+        "classification": "empty",
+        "anomaly_score": 0.54,
+        "ground_truth": "empty"
+      },
+      {
+        "t": 541.95,
+        "classification": "presence_still",
+        "anomaly_score": 2.445,
+        "ground_truth": "device anomaly"
+      },
+      {
+        "t": 542.45,
+        "classification": "movement",
+        "anomaly_score": 7.812,
+        "ground_truth": "device anomaly"
+      },
+      {
+        "t": 542.95,
+        "classification": "presence_still",
+        "anomaly_score": 13.672,
+        "ground_truth": "device anomaly"
+      },
+      {
+        "t": 543.45,
+        "classification": "device_anomaly",
+        "anomaly_score": 14.299,
+        "ground_truth": "device anomaly"
+      }
+    ]
+  },
+  "sweep": [
+    {
+      "seed": 1,
+      "accuracy": 1.0,
+      "intrusion_latency_s": 1.95,
+      "device_latency_s": 3.45,
+      "false_alerts": 0,
+      "stray_intrusion_alerts": 0
+    },
+    {
+      "seed": 7,
+      "accuracy": 1.0,
+      "intrusion_latency_s": 1.95,
+      "device_latency_s": 3.95,
+      "false_alerts": 0,
+      "stray_intrusion_alerts": 0
+    },
+    {
+      "seed": 123,
+      "accuracy": 1.0,
+      "intrusion_latency_s": 2.45,
+      "device_latency_s": 3.45,
+      "false_alerts": 0,
+      "stray_intrusion_alerts": 0
+    },
+    {
+      "seed": 2026,
+      "accuracy": 1.0,
+      "intrusion_latency_s": 2.95,
+      "device_latency_s": 2.95,
+      "false_alerts": 0,
+      "stray_intrusion_alerts": 0
+    }
+  ]
+}
