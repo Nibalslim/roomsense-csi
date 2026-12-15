@@ -1,0 +1,42 @@
+{
+  "source": "simulated",
+  "transport": "UDP loopback",
+  "duration_s": 600,
+  "frames": 48000,
+  "rejected": 0,
+  "decisions_matching_isolated_runs": 4720,
+  "sensors": [
+    {
+      "room": "Living room",
+      "device_id": "CSI-01",
+      "seed": 42,
+      "scripted_entry_s": 450,
+      "alert_s": 452.45,
+      "latency_s": 2.45
+    },
+    {
+      "room": "Kitchen",
+      "device_id": "CSI-02",
+      "seed": 7,
+      "scripted_entry_s": 470,
+      "alert_s": 471.95,
+      "latency_s": 1.95
+    },
+    {
+      "room": "Hallway",
+      "device_id": "CSI-03",
+      "seed": 123,
+      "scripted_entry_s": 490,
+      "alert_s": 492.45,
+      "latency_s": 2.45
+    },
+    {
+      "room": "Office",
+      "device_id": "CSI-04",
+      "seed": 2026,
+      "scripted_entry_s": 510,
+      "alert_s": 512.95,
+      "latency_s": 2.95
+    }
+  ]
+}
