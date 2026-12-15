@@ -1,0 +1,5 @@
+numpy>=1.24
+# Verification chart fallback when Matplotlib is absent.
+Pillow>=10
+# Optional, only for reading real ESP32 frames over a serial port:
+# pyserial>=3.5
