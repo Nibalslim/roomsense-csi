@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "roomsense-csi"
 version = "0.1.0"
-description = "Network intrusion / presence detection from WiFi Channel State Information (CSI), no packet inspection. Simulated data until ESP32 hardware is attached."
+description = "Network intrusion / presence detection from WiFi Channel State Information (CSI), no packet inspection. Live ESP32 input by default; labeled simulation demo included."
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 
