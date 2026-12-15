@@ -3,11 +3,17 @@
 [![CI](https://github.com/Nibalslim/roomsense-csi/actions/workflows/ci.yml/badge.svg)](https://github.com/Nibalslim/roomsense-csi/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **Live demo:** <!-- TODO: replace with the Vercel URL after deploying
+Presence, movement and intrusion detection for your rooms from WiFi
+**Channel State Information** — how bodies distort the radio channel.
+No cameras, no packet inspection. Flash an ESP32 per room, run the
+receiver, and watch each room's state live.
+
+> **Website:** <!-- TODO: replace with the Vercel URL after deploying
 > (import this repo on Vercel, root directory `dashboard`) -->
-> _Coming soon — deploy pending._ Until then, open `RoomSense-CSI.html`
-> locally: the whole multi-room dashboard in one file, no server needed.
-> The demo runs on **simulated data**, labeled as such in the UI.
+> _Coming soon — deploy pending._ The site opens on the
+> **Connect your ESP32** guide and includes a labeled simulation demo.
+> Your live dashboard is served locally by the receiver (step 4 below):
+> a hosted page cannot receive the boards' UDP frames.
 
 ![Multi-room dashboard](dashboard/screenshot-desktop.png)
 
@@ -15,62 +21,97 @@
 | --- | --- |
 | ![Intrusion alert](dashboard/screenshot-intrusion.png) | ![Mobile dashboard](dashboard/screenshot-mobile.png) |
 
-This prototype detects changes in a room by comparing WiFi Channel State
-Information (CSI) against an empty-room baseline. It processes signal
-measurements without reading network payloads. An entry alert indicates
-a change in the radio channel. It cannot identify a person or establish
-whether someone has permission to enter.
+## Quickstart — run it on real hardware
 
-## Rooms and devices
+You need, per room: a **classic ESP32 devkit** (~$5–10, e.g.
+ESP32-WROOM-32; avoid ESP8266, it has no CSI), a USB data cable, and a
+computer on the same WiFi network to run the receiver. Python 3.10+.
 
-**Start here.** Open `RoomSense-CSI.html` in a modern browser. It includes
-a multi-room simulation and the original single-room Python replay. No
-server or hardware is needed for this file. The example sensors are
-Sofa in Living room, Counter in Kitchen, Front door in Hallway and
-Desk in Office. These are sample labels you can change.
+**1. Configure the board.** Copy `firmware/config.example.h` to
+`firmware/csi_local_config.h` (gitignored, so credentials stay local)
+and set your WiFi credentials, a unique `DEVICE_ID` per board, and
+`RECEIVER_IP` to the receiver computer's LAN address:
 
-1. Select a sensor to see its status, charts and scenario controls.
-   Choose **Intrusion event** to simulate an entry. Alerts and the event
-   log show the assigned room, device name and ID. Other devices keep running.
-2. Use **Add device** to add a sensor. Type a room name or pick an existing
-   room to put multiple sensors there. Device IDs must be unique.
-3. Use **Edit device** to rename, move or remove a sensor. Moving a sensor
-   resets its simulated baseline and chart history. Use **Simulate offline**
-   and **Reconnect** to test loss of data for just that sensor.
-4. The browser saves assignments locally when storage is available.
-   Scenarios, calibrations and history are session data. **Export rooms**
-   downloads assignments for the Python receiver. Use the same capitalization
-   for each board's ID. Room names stay on the receiver.
+```c
+static const char* DEVICE_ID = "CSI-01";          // unique per board
+static const char* WIFI_SSID = "YourWiFi";
+static const char* WIFI_PASSWORD = "…";
+static const char* RECEIVER_IP = "192.168.1.100"; // receiver computer
+static const uint16_t RECEIVER_PORT = 5500;
+```
 
-Room labels identify the sensor location you configured. Radio signals can
-cross walls, and different sensors in one room can disagree. The dashboard
-keeps their readings separate. It cannot determine the exact location or
-identity of a person. The firmware has been compiled for the original ESP32,
-but physical tests are still pending.
+**2. Flash it.** With the board plugged in, from the project root:
 
-### Local Python monitor
+```sh
+pio run -d firmware -t upload
+```
 
-From the project directory, use Python 3.10 or later.
+Arduino IDE also works — see the [firmware guide](firmware/README.md).
+
+**3. Map boards to rooms.** `rooms.json` assigns each `DEVICE_ID` a
+room and sensor name (the sample file has Living room, Kitchen,
+Hallway and Office). Edit it to match your boards.
+
+**4. Run the receiver.** Live mode is the default:
 
 ```sh
 python3 -m pip install -r requirements.txt
 python3 rooms.py
 ```
 
-Open the local URL printed in the terminal. This runs the **Python simulation**
-with separate baselines and 10-second scenario blocks. It accepts a different
-map via `--config path/to/rooms.json`. The read-only page is served on
-127.0.0.1. Keep the terminal open while using it. Stop with Ctrl+C.
+Open the printed address (`http://127.0.0.1:8765/`). That page is
+your live dashboard. The console narrates the connection:
+**waiting for device → device connected → calibrating → live**, with a
+frames/second status line every 10 seconds. Power the board on and
+watch it connect.
 
-For the experimental hardware path, match each device ID to one board as
-described in the [firmware guide](firmware/README.md). Run
-`python3 rooms.py --udp-port 5500 --config rooms.json` and open the printed
-address. The Python receiver uses the first 200 valid frames per device
-as its empty-room baseline. A device with no data is shown as waiting.
-A gap of five seconds marks it offline and clears the current reading.
-On return it needs a fresh window. A previously completed baseline is retained.
-Restart the receiver and calibrate with empty rooms after moving a device or
-changing a sender's address, channel width or configuration.
+**5. Calibrate.** Keep each room **empty** for its first 200 frames —
+that builds the empty-room baseline, and whatever is present becomes
+"normal". Then walk in: the room should report movement, still
+presence when you stop, and an intrusion alert on a sudden entry from
+empty. A sensor with no valid frames for five seconds goes offline
+(baseline retained). Restart the receiver and recalibrate after moving
+a board. Optional Telegram/email intrusion alerts are described below.
+
+**Honest status:** the firmware compiles for the classic ESP32 and the
+full pipeline is verified end-to-end on simulated frames (see
+Verification), but **physical-board testing is still pending** and the
+detection thresholds were tuned on the simulator. Expect to re-tune on
+real captures. An entry alert means the radio channel changed — it
+cannot identify a person or whether they may enter. Only monitor
+spaces where everyone has agreed to it, on a trusted local network.
+
+### Troubleshooting first connection
+
+- **Stuck on "waiting"** — board and receiver must share a network;
+  `RECEIVER_IP` must be the computer's LAN address (not 127.0.0.1);
+  check no firewall blocks inbound UDP 5500.
+- **Console ignores frames** — the board's `DEVICE_ID` must match
+  `rooms.json` exactly, capitalization included; one ID per board.
+- **Calibration stalls** — CSI rate depends on WiFi traffic; a quiet
+  channel yields few samples. Keep the room empty until it completes.
+
+## Try it without hardware (simulation demo)
+
+No board yet? Two labeled-simulation options:
+
+- Open `RoomSense-CSI.html` in a browser — the whole dashboard in one
+  file. It lands on the Connect guide; **Try without hardware** runs
+  the multi-room simulation (choose **Intrusion event** on a sensor to
+  see an alert), and **Replay** plays back the recorded Python
+  verification run.
+- Or serve the receiver view on simulated Python data:
+  `python3 rooms.py --simulate`.
+
+In the simulation you can add/edit/move/remove sensors, simulate one
+going offline, and **Export rooms** to download a `rooms.json` for the
+real receiver. Sample sensors are Sofa (Living room), Counter
+(Kitchen), Front door (Hallway) and Desk (Office).
+
+Room labels identify the sensor location you configured. Radio signals
+can cross walls, and different sensors in one room can disagree. The
+dashboard keeps their readings separate; it cannot determine the exact
+location or identity of a person.
 
 ### Multi-room check
 
@@ -115,15 +156,18 @@ The original single-room verification is separate.
 - **`firmware/esp32_csi.ino`** — ESP32 sketch capturing CSI via the
   `esp_wifi` CSI callback and streaming JSON frames over UDP.
   **Hardware testing pending.** See `firmware/README.md`.
-- **`dashboard/`** — web dashboard (Vite + React + TypeScript): subcarrier heatmap, anomaly gauge/timeline, event log,
-  scenario picker, baseline calibration, and a **Replay** mode that plays
-  back the recorded Python verification run. Live mode uses a separate browser detector
-  with a 0–100 scale. Both modes label the data as simulated.
+- **`dashboard/`** — web dashboard (Vite + React + TypeScript). It opens on
+  **Connect ESP32** onboarding for the live path; the secondary
+  **Try without hardware** simulation (subcarrier heatmap, anomaly
+  gauge/timeline, event log, scenario picker, baseline calibration, a
+  separate browser detector with a 0–100 scale) and **Replay** mode
+  (recorded Python verification run) are labeled simulated. Served by
+  `rooms.py`, the same bundle becomes the live receiver view.
   Deploy: import this repo on Vercel with root directory `dashboard`, or
   build `dashboard/` and host `dist/` on GitHub Pages. See
   `dashboard/README.md`.
 
-## Run it (simulated)
+## Developer checks (simulated)
 
 ```bash
 python3 -m pip install -r requirements.txt  # NumPy and Pillow
