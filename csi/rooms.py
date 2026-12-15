@@ -5,11 +5,14 @@ from collections import deque
 from dataclasses import asdict, dataclass, field
 from threading import Lock
 
+from .connection import (HEARTBEAT_TIMEOUT_SECONDS, ConnectionTracker,
+                         system_status)
 from .detector import CSIDetector, STEP_FRAMES, WINDOW_FRAMES
 from .simulator import CSIFrame, DEVICE_ID
 
 CALIBRATION = 2 * WINDOW_FRAMES
-STALE_SECONDS = 5.0
+# Detection readings go stale on the same heartbeat as the connection.
+STALE_SECONDS = HEARTBEAT_TIMEOUT_SECONDS
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,7 @@ class Sensor:
     rssi: float | None = None
     received: int = 0
     pending: int = 0
+    connection: ConnectionTracker = field(default_factory=ConnectionTracker)
 
     def expire(self, now: float) -> None:
         if self.last_seen is None or now - self.last_seen < STALE_SECONDS:
@@ -108,7 +112,7 @@ class RoomMonitor:
     """
 
     def __init__(self, devices: list[Device], source: str = "esp32",
-                 on_event=None):
+                 on_event=None, started_at: float | None = None):
         self.sensors = {d.id: Sensor(d) for d in devices}
         if not devices or len(self.sensors) != len(devices):
             raise ValueError("Each sensor needs a distinct device ID")
@@ -117,19 +121,36 @@ class RoomMonitor:
         self.events: deque[dict] = deque(maxlen=100)
         self.lock = Lock()
         self.on_event = on_event
+        if started_at is not None:
+            for sensor in self.sensors.values():
+                sensor.connection.start(started_at)
 
-    def _record(self, sensor: Sensor, now: float) -> None:
-        event = dict(**asdict(sensor.device), source=self.source,
-                     state=sensor.state, score=sensor.score, at=now)
+    def _record(self, sensor: Sensor, now: float, kind: str = "detection",
+                previous: str | None = None) -> None:
+        event = dict(**asdict(sensor.device), source=self.source, kind=kind,
+                     state=sensor.state, score=sensor.score, at=now,
+                     connection_state=sensor.connection.state,
+                     previous_state=previous,
+                     frames_per_second=sensor.connection.frames_per_second(now))
         self.events.appendleft(event)
         if self.on_event is not None:
             self.on_event(event)
+
+    def _evaluate_connection(self, sensor: Sensor, now: float) -> None:
+        """Advance the connection state machine; log every transition."""
+        previous = sensor.connection.state
+        changed = sensor.connection.evaluate(
+            now, calibrated=sensor.detector.is_calibrated,
+            window_ready=len(sensor.window) >= WINDOW_FRAMES)
+        if changed:
+            self._record(sensor, now, kind="connection", previous=previous)
 
     def _expire(self, sensor: Sensor, now: float) -> None:
         before = sensor.state
         sensor.expire(now)
         if sensor.state != before:
             self._record(sensor, now)
+        self._evaluate_connection(sensor, now)
 
     def feed(self, frame: CSIFrame, peer: str, now: float) -> bool:
         with self.lock:
@@ -142,6 +163,11 @@ class RoomMonitor:
             if not sensor.accept(frame, peer, now):
                 self.rejected += 1
                 return False
+            previous_connection = sensor.connection.state
+            if sensor.connection.note_frame(now):
+                self._record(sensor, now, kind="connection",
+                             previous=previous_connection)
+            self._evaluate_connection(sensor, now)
             if sensor.state != before:
                 self._record(sensor, now)
             return True
@@ -155,7 +181,10 @@ class RoomMonitor:
                 devices.append(dict(**asdict(sensor.device), state=sensor.state, age=age,
                                     score=sensor.score, rssi=sensor.rssi, frames=sensor.received,
                                     calibrated=sensor.detector.is_calibrated,
-                                    buffered=len(sensor.window)))
+                                    buffered=len(sensor.window),
+                                    **sensor.connection.describe(now)))
             events = [{**e, "age": round(max(0, now - e["at"]), 1)} for e in self.events]
             return dict(source=self.source, devices=devices, rejected=self.rejected,
-                        calibration_frames=CALIBRATION, events=events)
+                        calibration_frames=CALIBRATION, events=events,
+                        system=system_status([d["connection_state"]
+                                              for d in devices]))
