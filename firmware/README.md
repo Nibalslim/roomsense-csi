@@ -44,11 +44,11 @@ Arduino WiFiUDP write. The encoder rejects oversized output.
 On the receiver machine, from the project root, run
 
 ```bash
-python3 rooms.py --udp-port 5500 --config rooms.json
+python3 rooms.py            # live ESP32 input is the default (UDP 5500)
 ```
 
-Open the printed local address. Each sensor needs 200 empty-room frames to
-calibrate. The receiver accepts known IDs and binds each to the first
+Open the printed local address. The console reports waiting → connected →
+calibrating → live; each sensor needs 200 empty-room frames to calibrate. The receiver accepts known IDs and binds each to the first
 sender IP and subcarrier count for the session. Conflicting senders,
 unregistered IDs and out-of-order timestamps are ignored. This is an
 integrity check, not authentication. Use a trusted network with consent
