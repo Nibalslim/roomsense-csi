@@ -4,6 +4,7 @@ import { BaselineCalibrator, Detector } from './detector';
 import type { DetectionResult, ScenarioId } from './types';
 import { HISTORY_FRAMES, type StreamHistory } from '../components/charts';
 import { STATUS_META, type LogEvent } from '../components/panels';
+import { CONNECTION_META, type ConnectionState } from '../components/connection';
 import defaults from './defaults.json';
 
 export const FPS = 15;
@@ -43,6 +44,16 @@ export class Sensor {
   snapshot!: { result: DetectionResult; rssi: number; noiseFloor: number; tick: number };
   selected = 32;
   online = true;
+  /* Connection lifecycle, mirroring csi/connection.py. Simulated devices
+     go connecting -> connected_live, calibrating during a baseline
+     capture, degraded if frames stall, disconnected when taken offline. */
+  connection: ConnectionState = 'connecting';
+  connectionSince = performance.now();
+  sessionFrames = 0;
+  totalFrames = 0;
+  lastFrameAt: number | null = null;
+  private lastAdvanceAt: number | null = null;
+  private healthyStreak = 0;
   baseline = 'Factory default (simulated empty room)';
   calibrator: BaselineCalibrator | null = null;
 
@@ -52,10 +63,47 @@ export class Sensor {
     this.detector = new Detector(this.sim.emptyProfile);
     this.sim.setScenario(scenario);
     for (let n = 0; n < HISTORY_FRAMES; n++) this.advance();
+    // Pre-roll fills the charts; the connection itself starts now, so the
+    // dashboard visibly goes connecting -> connected_live on load.
+    this.connection = 'connecting';
+    this.connectionSince = performance.now();
+    this.sessionFrames = 0;
+    this.lastAdvanceAt = null;
+  }
+
+  setConnection(state: ConnectionState, log?: Log) {
+    if (this.connection === state) return;
+    this.connection = state;
+    this.connectionSince = performance.now();
+    log?.(this.config, 'Connection: ' + CONNECTION_META[state].label + ' (simulated)',
+          'info', CONNECTION_META[state].color);
+  }
+
+  /** Seconds in the current connection state / since the last frame. */
+  connectionAgeS() { return (performance.now() - this.connectionSince) / 1000; }
+  lastFrameAgeS() {
+    return this.lastFrameAt === null ? null
+      : (performance.now() - this.lastFrameAt) / 1000;
   }
 
   advance(log?: Log) {
     if (!this.online) return;
+    const now = performance.now();
+    const gap = this.lastAdvanceAt === null ? 0 : now - this.lastAdvanceAt;
+    this.lastAdvanceAt = now;
+    this.lastFrameAt = now;
+    this.sessionFrames += 1;
+    this.totalFrames += 1;
+    if (this.connection === 'connecting' && this.sessionFrames >= FPS) {
+      this.setConnection(this.calibrator ? 'calibrating' : 'connected_live', log);
+    } else if (this.connection === 'connected_live' && gap > 600) {
+      // Frames stalled (e.g. background tab): degraded until steady again.
+      this.healthyStreak = 0;
+      this.setConnection('degraded', log);
+    } else if (this.connection === 'degraded') {
+      this.healthyStreak = gap <= 150 ? this.healthyStreak + 1 : 0;
+      if (this.healthyStreak >= FPS) this.setConnection('connected_live', log);
+    }
     const frame = this.sim.next(1 / FPS);
     const result = this.detector.update(frame, 1 / FPS);
     const hist = this.history.current;
@@ -75,6 +123,7 @@ export class Sensor {
       if (this.calibrator.frameCount >= FPS * CALIBRATION_SECONDS) {
         this.detector.setBaseline(this.calibrator.finish());
         this.calibrator = null;
+        this.setConnection('connected_live', log);
         this.baseline = 'Calibrated ' + new Date().toLocaleTimeString();
         log?.(this.config, 'Baseline calibration complete.', 'calibration', '#1c64d8');
       }
@@ -147,7 +196,14 @@ class Site {
     const s = this.current;
     s.online = !s.online;
     s.calibrator = null;
-    this.log(s.config, s.online ? 'Simulation resumed.' : 'Offline · simulation paused.');
+    if (s.online) {
+      s.sessionFrames = 0;
+      s.setConnection('connecting', this.log);
+      this.log(s.config, 'Reconnecting (simulated)…');
+    } else {
+      s.setConnection('disconnected', this.log);
+      this.log(s.config, 'Disconnected · simulation paused.');
+    }
   }
 
   changeScenario(scenario: ScenarioId) {
@@ -155,6 +211,7 @@ class Site {
     s.sim.setScenario(scenario);
     if (s.calibrator) {
       s.calibrator = null;
+      if (s.online) s.setConnection('connected_live', this.log);
       this.log(s.config, 'Calibration canceled after scenario change.');
     }
     this.log(s.config, 'Simulating ' + scenarios[scenario] + '.');
@@ -163,6 +220,7 @@ class Site {
   calibrate() {
     const s = this.current;
     s.calibrator = new BaselineCalibrator();
+    s.setConnection('calibrating', this.log);
     this.log(s.config, 'Capturing empty-room baseline.', 'calibration', '#1c64d8');
   }
 
