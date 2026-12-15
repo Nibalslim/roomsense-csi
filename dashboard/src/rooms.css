@@ -65,3 +65,87 @@ button.device:hover { border-color: #97baf6; }
   .panel-head { flex-wrap: wrap; }
   .alert-banner { gap:8px; }
 }
+
+/* Connect-your-ESP32 onboarding (primary path) + live receiver states. */
+.live-chip {
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+  padding: 4px 10px; border: 1px solid #a9d8bf; border-radius: var(--radius-sm);
+  background: #e9f6ef; color: #0f5c36; font-size: 12px; font-weight: 600;
+  letter-spacing: 0.02em; white-space: nowrap;
+}
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.connect-grid { margin-top: 16px; }
+.state-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.state-step-head { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.state-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.state-arrow { margin-left: auto; color: var(--text-3); }
+.state-step p { margin: 6px 0 0; font-size: 12.5px; color: var(--text-2); }
+.plain-list { margin: 0 0 10px; padding-left: 18px; font-size: 13.5px; color: var(--text-2); }
+.plain-list li { margin-bottom: 7px; }
+.code-block { position: relative; margin: 0 0 10px; }
+.code-block pre {
+  margin: 0; padding: 11px 64px 11px 12px; overflow-x: auto;
+  background: #141a24; color: #d7dee9; border-radius: var(--radius-sm);
+  font: 12.5px/1.55 var(--mono); white-space: pre;
+}
+.copy-btn {
+  position: absolute; top: 7px; right: 7px; padding: 3px 9px;
+  border: 1px solid #39445a; border-radius: var(--radius-sm);
+  background: #1e2735; color: #c3cad6; font-size: 11.5px; font-weight: 550;
+}
+.copy-btn:hover { background: #28344a; color: #fff; }
+.connect-steps li { margin-bottom: 7px; }
+.trouble-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.trouble-table th, .trouble-table td {
+  text-align: left; vertical-align: top; padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+.trouble-table tr:first-child th, .trouble-table tr:first-child td { border-top: 0; }
+.trouble-table th { width: 32%; font-weight: 600; color: var(--text); }
+.trouble-table td { color: var(--text-2); }
+.try-body { flex-direction: row; align-items: center; gap: 18px; flex-wrap: wrap; }
+.try-body > div:first-child { flex: 1; min-width: 240px; }
+.try-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.connect-waiting { margin-bottom: 16px; }
+.live-banner { border-color: #a9d8bf; border-left-color: var(--ok); background: #e9f6ef; }
+.live-banner p { color: #0f4630; }
+.live-banner strong { color: #0f5c36; }
+@media (max-width: 900px) { .state-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .mode-toggle button, .live-chip { padding: 6px 8px; font-size: 12px; }
+  .trouble-table th, .trouble-table td { display: block; width: auto; padding: 8px 14px; }
+  .trouble-table td { border-top: 0; padding-top: 0; }
+}
+@media (max-width: 480px) { .state-strip { grid-template-columns: 1fr; } .state-arrow { display: none; } }
+
+/* Connection-state pills (not connected / connecting / calibrating /
+   connected · live / degraded / disconnected). */
+.conn-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.device .conn-row { margin-top: 8px; }
+.conn-pill {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  padding: 2px 9px; border: 1px solid; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em;
+  white-space: nowrap; line-height: 1.5;
+}
+.conn-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.conn-sim {
+  font-size: 10px; font-weight: 550; text-transform: uppercase;
+  letter-spacing: 0.06em; opacity: 0.75;
+}
+.conn-connecting .conn-dot, .conn-calibrating .conn-dot {
+  animation: conn-pulse 1.2s ease-in-out infinite;
+}
+@keyframes conn-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) {
+  .conn-connecting .conn-dot, .conn-calibrating .conn-dot { animation: none; }
+}
+.state-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .state-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .state-strip { grid-template-columns: 1fr; } }
+.warn-banner { border-color: #f0c48c; border-left-color: #c98a12; background: #fdf6e9; }
+.warn-banner p { color: #6b4a08; }
+.warn-banner strong { color: #93370d; }
+.alert-banner-inline { border-color: #f3b3ad; border-left-color: var(--alert, #b42318); background: #fdecea; }
+.alert-banner-inline p { color: #7a271a; }
+.alert-banner-inline strong { color: #b42318; }
