@@ -9,6 +9,7 @@ Real frames arrive via :mod:`csi.esp32_receiver` with ``source="esp32"``.
 """
 
 from .alerts import AlertConfig, AlertNotifier
+from .connection import ConnectionTracker, system_status
 from .detector import Classification, CSIDetector, DetectionEvent, DetectionResult
 from .esp32_receiver import SerialReceiver, UDPReceiver, parse_frame
 from .processing import WindowFeatures, extract_features
@@ -30,4 +31,6 @@ __all__ = [
     "parse_frame",
     "AlertConfig",
     "AlertNotifier",
+    "ConnectionTracker",
+    "system_status",
 ]
