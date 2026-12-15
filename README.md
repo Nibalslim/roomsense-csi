@@ -23,6 +23,14 @@ receiver, and watch each room's state live.
 
 ## Quickstart — run it on real hardware
 
+**0. Download RoomSense CSI.** Clone the repo, or use GitHub's
+**Code → Download ZIP** button and unzip it:
+
+```sh
+git clone https://github.com/Nibalslim/roomsense-csi.git
+cd roomsense-csi
+```
+
 You need, per room: a **classic ESP32 devkit** (~$5–10, e.g.
 ESP32-WROOM-32; avoid ESP8266, it has no CSI), a USB data cable, and a
 computer on the same WiFi network to run the receiver. Python 3.10+.
