@@ -8,6 +8,8 @@ import {
   Waveform,
 } from './components/charts';
 import ReplayPanel from './components/ReplayPanel';
+import Connect from './components/Connect';
+import { ConnectionPill, formatDuration, systemSummary } from './components/connection';
 import {
   Esp32Panel,
   EventLog,
@@ -16,9 +18,13 @@ import {
 } from './components/panels';
 
 export default function App() {
-  const [mode, setMode] = useState<'live' | 'replay'>(() =>
-    new URLSearchParams(window.location.search).get('mode') === 'replay' ? 'replay' : 'live');
-  const { site, redraw } = useSite(mode === 'live');
+  // Live hardware is the primary path (Connect onboarding); the browser
+  // simulation and recorded replay are secondary, labeled simulated.
+  const [mode, setMode] = useState<'connect' | 'simulation' | 'replay'>(() => {
+    const m = new URLSearchParams(window.location.search).get('mode');
+    return m === 'replay' || m === 'simulation' ? m : 'connect';
+  });
+  const { site, redraw } = useSite(mode === 'simulation');
   const sensor = site.current;
   const { history: historyRef, selected, baseline: baselineSource, snapshot } = sensor;
   const { events } = site;
@@ -53,7 +59,7 @@ export default function App() {
           </span>
         </div>
 
-        {mode === 'live' ? (
+        {mode === 'simulation' ? (
         <nav className="side-nav" aria-label="Dashboard sections">
           <a href="#overview" className="active">{navIcon('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z')}Overview</a>
           {sensor.online && <>
@@ -63,6 +69,12 @@ export default function App() {
           <a href="#events">{navIcon('M5 4h14v16H5zM9 9h6M9 13h6M9 17h4')}Event log</a>
           <a href="#hardware">{navIcon('M7 7h10v10H7zM10 2v3M14 2v3M10 19v3M14 19v3M2 10h3M2 14h3M19 10h3M19 14h3')}Hardware</a>
         </nav>
+        ) : mode === 'connect' ? (
+          <nav className="side-nav" aria-label="Connect sections">
+            <a href="#receiver-states" className="active">{navIcon('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z')}What you will see</a>
+            <a href="#setup">{navIcon('M7 7h10v10H7zM10 2v3M14 2v3M10 19v3M14 19v3M2 10h3M2 14h3M19 10h3M19 14h3')}Setup steps</a>
+            <a href="#troubleshooting">{navIcon('M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z')}Troubleshooting</a>
+          </nav>
         ) : (
           <nav className="side-nav" aria-label="Replay sections">
             <a href="#recording">Recorded run</a>
@@ -74,15 +86,15 @@ export default function App() {
         <div className="sidebar-foot">
           <div className="sf-row">
             <span className="sf-label">Data source</span>
-            <span className="sf-value sf-sim">{mode === 'replay' ? 'Simulated replay' : 'Simulated'}</span>
+            <span className="sf-value sf-sim">{mode === 'connect' ? 'ESP32 (live)' : mode === 'replay' ? 'Simulated replay' : 'Simulated'}</span>
           </div>
           <div className="sf-row">
             <span className="sf-label">ESP32</span>
-            <span className="sf-value">Not connected</span>
+            <span className="sf-value">{mode === 'connect' ? 'Connect via receiver' : mode === 'simulation' ? systemSummary(site.sensors.map(x => x.connection)) : 'Not connected'}</span>
           </div>
           <div className="sf-row">
             <span className="sf-label">Stream</span>
-            <span className="sf-value">{mode === 'replay' ? '20 Hz · 2 decisions/s' : `64 subcarriers · ${FPS} fps`}</span>
+            <span className="sf-value">{mode === 'connect' ? 'UDP 5500 · local receiver' : mode === 'replay' ? '20 Hz · 2 decisions/s' : `64 subcarriers · ${FPS} fps`}</span>
           </div>
         </div>
       </aside>
@@ -91,26 +103,30 @@ export default function App() {
         <header className="topbar">
           <div className="topbar-inner">
             <div className="breadcrumb">
-              <span className="crumb-site">{mode === 'live' ? sensor.config.room : 'Single room'}</span>
+              <span className="crumb-site">{mode === 'simulation' ? sensor.config.room : mode === 'connect' ? 'Live hardware' : 'Single room'}</span>
               <span className="crumb-sep">/</span>
-              <span className="crumb-room">{mode === 'live' ? sensor.config.name + ' · ' + sensor.config.id : 'Recorded run'}</span>
+              <span className="crumb-room">{mode === 'simulation' ? sensor.config.name + ' · ' + sensor.config.id : mode === 'connect' ? 'Connect your ESP32' : 'Recorded run'}</span>
             </div>
             <div className="topbar-spacer" />
-            {/* Data mode: live client-side simulation vs. replay of the
-                recorded Python pipeline run (ReplayPanel). */}
+            {/* Primary path first: connect real hardware. Simulation and
+                replay are secondary and labeled simulated. */}
             <div className="mode-toggle" role="group" aria-label="Data mode">
-              <button type="button" className={mode === 'live' ? 'active' : ''} aria-pressed={mode === 'live'} onClick={() => setMode('live')}>Live simulation</button>
+              <button type="button" className={mode === 'connect' ? 'active' : ''} aria-pressed={mode === 'connect'} onClick={() => setMode('connect')}>Connect ESP32</button>
+              <button type="button" className={mode === 'simulation' ? 'active' : ''} aria-pressed={mode === 'simulation'} onClick={() => setMode('simulation')}>Try without hardware</button>
               <button type="button" className={mode === 'replay' ? 'active' : ''} aria-pressed={mode === 'replay'} onClick={() => setMode('replay')}>Replay</button>
             </div>
-            <span className="sim-chip">
-              <span className="sim-dot" />
-              Simulated data
-            </span>
+            {mode === 'connect' ? (
+              <span className="live-chip"><span className="live-dot" />Live hardware</span>
+            ) : (
+              <span className="sim-chip"><span className="sim-dot" />Simulated data</span>
+            )}
           </div>
         </header>
 
         <main className="page">
-          {mode === 'replay' ? (
+          {mode === 'connect' ? (
+            <Connect onTrySimulation={() => setMode('simulation')} onReplay={() => setMode('replay')} />
+          ) : mode === 'replay' ? (
             <>
               <div className="page-head"><div><h1>Single-room replay</h1>
               <p className="page-sub">Recorded Python simulation · 10 min · 20 Hz. The multi-room simulation is paused.</p></div></div>
@@ -122,14 +138,23 @@ export default function App() {
           <div className="grid">
             {!sensor.online ? (
               <section className="panel span-12"><div className="panel-body">
-                <strong>Device offline</strong>Readings are unavailable. Other devices continue running.
+                <div className="conn-row">
+                  <ConnectionPill state={sensor.connection} simulated />
+                  <span>Disconnected {formatDuration(sensor.connectionAgeS())} ago ·
+                    last frame {formatDuration(sensor.lastFrameAgeS())} ago.
+                    Readings are unavailable; other devices continue running.
+                    Use Reconnect to bring it back.</span>
+                </div>
               </div></section>
             ) : <>
             {/* Room status + anomaly gauge */}
             <section className="panel span-8" aria-label="Selected sensor">
               <div className="panel-head">
                 <h2>Device status</h2>
-                <span className="panel-meta">Inferred state · updated {FPS}×/s</span>
+                <span className="conn-row">
+                  <ConnectionPill state={sensor.connection} simulated />
+                  <span className="panel-meta">{FPS} frames/s · last frame {formatDuration(sensor.lastFrameAgeS())} ago · {formatDuration(sensor.connectionAgeS())} in state</span>
+                </span>
               </div>
               <div className="panel-body">
                 <div className="status-layout">
@@ -361,7 +386,7 @@ export default function App() {
 
           <footer className="footer">
             <span>RoomSense CSI — detection from WiFi Channel State Information. No cameras, no packet inspection.</span>
-            <span>Simulated data · no ESP32 connected</span>
+            <span>{mode === 'connect' ? 'Live dashboard runs on your receiver · python3 rooms.py' : 'Simulated data · no ESP32 connected'}</span>
           </footer>
         </main>
       </div>
