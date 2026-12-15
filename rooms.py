@@ -29,6 +29,15 @@ from csi.rooms import CALIBRATION, Device, RoomMonitor, devices_from_json
 
 ROOT = Path(__file__).resolve().parent
 
+CONNECTION_LABELS = {
+    "not_connected": "not connected",
+    "connecting": "connecting — first frames arriving",
+    "calibrating": "connected · calibrating — keep the room empty",
+    "connected_live": "connected · live",
+    "degraded": "connection degraded — frames slow or intermittent",
+    "disconnected": "disconnected — no frames for 5 s",
+}
+
 STATE_LABELS = {
     "waiting": "waiting for data",
     "calibrating": "connected — calibrating, keep the room empty",
@@ -96,6 +105,16 @@ class ConsoleReporter:
         device = self.devices.get(event["id"])
         label = f"{event['room']} · {event['name']} ({event['id']})"
         state = event["state"]
+        if event.get("kind") == "connection":
+            connection = event["connection_state"]
+            line = CONNECTION_LABELS.get(connection, connection)
+            fps = event.get("frames_per_second")
+            if connection in ("connected_live", "degraded") and fps:
+                line += f" ({fps:.0f} frames/s)"
+            if connection == "connecting" and event.get("previous_state") == "disconnected":
+                line = "reconnecting — frames arriving again"
+            self.emit(f"[{label}] {line}")
+            return
         if state == "calibrating" and event["id"] not in self.seen:
             self.seen.add(event["id"])
             self.emit(f"[{label}] device connected — calibrating on the first "
@@ -125,11 +144,20 @@ class ConsoleReporter:
         self._last_status_at, self._last_frames = now, total
         parts = []
         for d in snapshot["devices"]:
-            if d["frames"] == 0:
-                parts.append(f"{d['id']}: waiting")
-            elif d["state"] == "calibrating":
+            connection = d.get("connection_state")
+            if connection == "calibrating" or d["state"] == "calibrating":
                 parts.append(f"{d['id']}: calibrating "
                              f"{d['buffered']}/{snapshot['calibration_frames']}")
+            elif connection:
+                part = f"{d['id']}: {CONNECTION_LABELS.get(connection, connection)}"
+                if connection == "connected_live":
+                    part += f" ({STATE_LABELS.get(d['state'], d['state'])})"
+                fps = d.get("frames_per_second")
+                if fps:
+                    part += f" {fps:.0f} fps"
+                parts.append(part)
+            elif d["frames"] == 0:
+                parts.append(f"{d['id']}: waiting")
             else:
                 parts.append(f"{d['id']}: {STATE_LABELS.get(d['state'], d['state'])}")
         line = f"Status: {' · '.join(parts)} · {fps:.0f} frames/s"
@@ -228,7 +256,7 @@ def main():
                             source=event["source"], score=event.get("score"))
 
     monitor = RoomMonitor(devices, "esp32" if live else "simulated",
-                          on_event=on_event)
+                          on_event=on_event, started_at=time.monotonic())
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(monitor, page)) as http:
         reporter.banner(args.udp_port if live else None,
                         f"http://127.0.0.1:{http.server_port}/")
@@ -238,9 +266,12 @@ def main():
                 run_live(monitor, reporter, args.udp_port)
             else:
                 deadline = time.monotonic()
-                for batch in simulation(devices):
+                for tick, batch in enumerate(simulation(devices)):
                     for frame in batch:
                         monitor.feed(frame, "simulation", time.monotonic())
+                    if tick % 20 == 0:  # 1 s: drive connection transitions
+                        now = time.monotonic()
+                        reporter.status_line(monitor.snapshot(now), now)
                     deadline += 0.05
                     time.sleep(max(0, deadline - time.monotonic()))
         except KeyboardInterrupt:
