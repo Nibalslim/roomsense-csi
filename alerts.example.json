@@ -1,0 +1,1 @@
+{"cooldown_seconds":300,"smtp_from":"you@example.com","smtp_host":"smtp.gmail.com","smtp_password":"replace-with-app-password","smtp_port":587,"smtp_to":"you@example.com","smtp_username":"you@example.com","states":["intrusion_alert","device_anomaly"],"telegram_bot_token":"123456:replace-with-your-bot-token","telegram_chat_id":"123456789"}
