@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { type Device, type Sensor, type Site, validate } from '../sim/rooms';
 import { STATUS_META } from './panels';
+import { ConnectionPill, formatDuration, systemStatus, systemSummary } from './connection';
+import { FPS } from '../sim/rooms';
 
 export function RoomIcon({ room }: { room: string }) {
   const path = /kitchen/i.test(room)
@@ -87,13 +89,14 @@ export function Rooms({ site, redraw }: { site: Site; redraw: () => void }) {
     groups.get(key)!.push(s);
   }
   const selected = site.current;
-  const online = site.sensors.filter(s => s.online).length;
+  const system = systemStatus(site.sensors.map(s => s.connection));
   return <>
     <div className="page-head" id="overview">
       <div><h1>Rooms &amp; devices</h1>
-        <p className="page-sub">{groups.size} {groups.size === 1 ? 'room' : 'rooms'} · {online} of {site.sensors.length} devices running · Simulated data</p>
+        <p className="page-sub">{groups.size} {groups.size === 1 ? 'room' : 'rooms'} · {systemSummary(site.sensors.map(s => s.connection))} · Simulated data</p>
       </div>
       <div className="tools">
+        <ConnectionPill state={system.state} simulated />
         <button className="btn" onClick={() => exportRooms(site.configs)}>Export rooms</button>
         <button className="btn btn-primary" onClick={() => setEditor('add')}>+ Add device</button>
       </div>
@@ -108,8 +111,13 @@ export function Rooms({ site, redraw }: { site: Site; redraw: () => void }) {
             onClick={() => { site.activeId = s.config.id; redraw(); }}>
             <span className="device-name">{s.config.name} <small>{s.config.id}</small></span>
             <span className="reading" style={{ color: s.online ? meta.color : '#646f82' }}>
-              <span><i/>{!s.online ? 'Offline' : s.calibrator ? 'Calibrating' : meta.label}</span>
+              <span><i/>{!s.online ? 'No readings' : meta.label}</span>
               <small>{s.online ? Math.round(s.snapshot.rssi) + ' dBm' : '—'}</small>
+            </span>
+            <span className="conn-row">
+              <ConnectionPill state={s.connection} simulated />
+              <small>{s.online ? `${FPS} frames/s` : `last frame ${formatDuration(s.lastFrameAgeS())} ago`}
+                {' · '}{formatDuration(s.connectionAgeS())} in state</small>
             </span>
           </button>;
         })}
@@ -125,7 +133,7 @@ export function Rooms({ site, redraw }: { site: Site; redraw: () => void }) {
       <h2>{selected.config.room} <span>/</span> {selected.config.name} <small>{selected.config.id}</small></h2>
       <div className="tools">
         <button className="btn" onClick={() => setEditor('edit')}>Edit device</button>
-        <button className="btn" onClick={() => {site.toggle(); redraw();}}>{selected.online ? 'Simulate offline' : 'Reconnect'}</button>
+        <button className="btn" onClick={() => {site.toggle(); redraw();}}>{selected.online ? 'Simulate disconnect' : 'Reconnect'}</button>
       </div>
     </div>
     {editor && <DeviceEditor site={site} previous={editor === 'edit' ? selected : undefined}
