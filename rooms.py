@@ -1,4 +1,16 @@
-"""Serve the multi-room Python receiver on loopback. Default input is simulated."""
+"""RoomSense CSI receiver: live ESP32 frames in, room monitor out.
+
+Live is the default path. Flash an ESP32 with ``firmware/esp32_csi.ino``
+(see ``firmware/README.md``), point it at this machine, then run::
+
+    python3 rooms.py                 # listen for ESP32 frames on UDP 5500
+    python3 rooms.py --simulate      # no hardware: simulated demo data
+
+Either way the dashboard is served on loopback; open the printed URL.
+The console narrates the connection lifecycle: waiting for a device,
+device connected, calibrating (keep the room empty), live frames with a
+frames/second status line, and offline/returned transitions.
+"""
 from __future__ import annotations
 
 import argparse
@@ -6,15 +18,28 @@ from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import socket
 import threading
 import time
 
 from csi import CSISimulator, Scenario, UDPReceiver
 from csi.alerts import AlertNotifier
-from csi.esp32_receiver import FrameParseError
-from csi.rooms import Device, RoomMonitor, devices_from_json
+from csi.esp32_receiver import DEFAULT_UDP_PORT, FrameParseError
+from csi.rooms import CALIBRATION, Device, RoomMonitor, devices_from_json
 
 ROOT = Path(__file__).resolve().parent
+
+STATE_LABELS = {
+    "waiting": "waiting for data",
+    "calibrating": "connected — calibrating, keep the room empty",
+    "warming_up": "calibrated — collecting samples",
+    "empty": "live — room empty",
+    "presence_still": "live — still presence",
+    "movement": "live — movement",
+    "intrusion_alert": "INTRUSION ALERT",
+    "device_anomaly": "device anomaly",
+    "offline": "offline (no frames for 5 s)",
+}
 
 
 def simulation(devices: list[Device]):
@@ -32,6 +57,86 @@ def simulation(devices: list[Device]):
         for frames in zip(*batches):
             yield [replace(f, device_id=d.id) for d, f in zip(devices, frames)]
         block += 1
+
+
+class ConsoleReporter:
+    """Human-readable connection lifecycle for the terminal.
+
+    Fed by ``RoomMonitor`` state-change events plus periodic snapshots.
+    ``emit`` is injectable so tests can capture lines without a terminal.
+    """
+
+    def __init__(self, devices: list[Device], live: bool, emit=print):
+        self.devices = {d.id: d for d in devices}
+        self.live = live
+        self.emit = emit
+        self.seen: set[str] = set()
+        self._hinted: dict[str, float] = {}
+        self._last_frames = 0
+        self._last_status_at: float | None = None
+
+    def banner(self, udp_port: int | None, url: str) -> None:
+        if self.live:
+            self.emit("RoomSense CSI receiver — LIVE mode (ESP32)")
+            self.emit(f"Listening for ESP32 CSI frames on UDP port {udp_port} "
+                      f"(all interfaces).")
+            self.emit(f"Dashboard: {url}")
+            names = ", ".join(f"{d.id} ({d.room} · {d.name})"
+                              for d in self.devices.values())
+            self.emit(f"Configured devices: {names}")
+            self.emit("Waiting for ESP32 device(s)… power on a flashed board "
+                      "pointed at this machine. Ctrl+C stops.")
+        else:
+            self.emit("RoomSense CSI receiver — SIMULATION mode (no hardware)")
+            self.emit(f"Dashboard: {url}")
+            self.emit("Data is simulated and labeled as such. "
+                      "Run without --simulate to connect a real ESP32.")
+
+    def on_event(self, event: dict) -> None:
+        device = self.devices.get(event["id"])
+        label = f"{event['room']} · {event['name']} ({event['id']})"
+        state = event["state"]
+        if state == "calibrating" and event["id"] not in self.seen:
+            self.seen.add(event["id"])
+            self.emit(f"[{label}] device connected — calibrating on the first "
+                      f"{CALIBRATION} frames; keep the room empty.")
+            return
+        if device is not None:
+            self.emit(f"[{label}] {STATE_LABELS.get(state, state)}")
+
+    def rejected(self, what: str, now: float) -> None:
+        """Throttled hint for frames we cannot use (unknown ID, bad JSON…)."""
+        if now - self._hinted.get(what, -60) < 30:
+            return
+        self._hinted[what] = now
+        self.emit(f"  ! Ignoring {what}. Check the board's DEVICE_ID matches "
+                  f"rooms.json and it sends to this machine's IP.")
+
+    def status_line(self, snapshot: dict, now: float) -> str | None:
+        """One line every ~10 s: per-device state and aggregate frames/sec."""
+        total = sum(d["frames"] for d in snapshot["devices"])
+        if self._last_status_at is None:
+            self._last_status_at, self._last_frames = now, total
+            return None
+        elapsed = now - self._last_status_at
+        if elapsed < 10:
+            return None
+        fps = (total - self._last_frames) / elapsed
+        self._last_status_at, self._last_frames = now, total
+        parts = []
+        for d in snapshot["devices"]:
+            if d["frames"] == 0:
+                parts.append(f"{d['id']}: waiting")
+            elif d["state"] == "calibrating":
+                parts.append(f"{d['id']}: calibrating "
+                             f"{d['buffered']}/{snapshot['calibration_frames']}")
+            else:
+                parts.append(f"{d['id']}: {STATE_LABELS.get(d['state'], d['state'])}")
+        line = f"Status: {' · '.join(parts)} · {fps:.0f} frames/s"
+        if snapshot["rejected"]:
+            line += f" · {snapshot['rejected']} rejected"
+        self.emit(line)
+        return line
 
 
 def handler_for(monitor: RoomMonitor, page: bytes):
@@ -65,10 +170,40 @@ def handler_for(monitor: RoomMonitor, page: bytes):
     return Handler
 
 
+def run_live(monitor: RoomMonitor, reporter: ConsoleReporter, udp_port: int) -> None:
+    """Receive ESP32 frames until Ctrl+C, narrating as devices come and go."""
+    last_status_check = 0.0
+    with UDPReceiver(port=udp_port) as rx:
+        while True:
+            try:
+                frame, address = rx.recv_with_peer(timeout_s=1.0)
+            except socket.timeout:
+                frame = None
+            except FrameParseError:
+                with monitor.lock:
+                    monitor.rejected += 1
+                reporter.rejected("a datagram that is not a valid CSI frame",
+                                  time.monotonic())
+                frame = None
+            if frame is not None and not monitor.feed(frame, address,
+                                                      time.monotonic()):
+                reporter.rejected(
+                    f"frames from {frame.device_id!r} at {address} "
+                    f"(unknown ID, wrong source, or conflicting sender)",
+                    time.monotonic())
+            now = time.monotonic()
+            if now - last_status_check >= 1.0:
+                last_status_check = now
+                reporter.status_line(monitor.snapshot(now), now)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "rooms.json")
-    parser.add_argument("--udp-port", type=int, help="use configured ESP32 senders instead of simulation")
+    parser.add_argument("--udp-port", type=int, default=DEFAULT_UDP_PORT,
+                        help=f"UDP port for ESP32 frames (default {DEFAULT_UDP_PORT})")
+    parser.add_argument("--simulate", action="store_true",
+                        help="demo with simulated data instead of a real ESP32")
     parser.add_argument("--port", type=int, default=8765, help="local dashboard port")
     args = parser.parse_args()
     try:
@@ -77,35 +212,30 @@ def main():
     except (ValueError, OSError) as err:
         parser.error(str(err))
     page = page.replace(b"<head>", b'<head><meta name="csi-receiver" content="local">', 1)
-    live = args.udp_port is not None
+    live = not args.simulate
     notifier = AlertNotifier.from_env()  # disabled unless configured; see README
     if notifier.enabled:
         print(f"Alert notifications on ({', '.join(notifier.channels())}), "
               f"cooldown {notifier.config.cooldown_seconds:.0f}s.", flush=True)
+    reporter = ConsoleReporter(devices, live,
+                               emit=lambda line: print(line, flush=True))
 
     def on_event(event):
-        notifier.notify(event["state"], device_id=event["id"],
-                        device_name=event["name"], room=event["room"],
-                        source=event["source"], score=event.get("score"))
+        reporter.on_event(event)
+        if notifier.enabled:
+            notifier.notify(event["state"], device_id=event["id"],
+                            device_name=event["name"], room=event["room"],
+                            source=event["source"], score=event.get("score"))
 
     monitor = RoomMonitor(devices, "esp32" if live else "simulated",
-                          on_event=on_event if notifier.enabled else None)
+                          on_event=on_event)
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(monitor, page)) as http:
-        print(f"[{monitor.source.upper()}] http://127.0.0.1:{http.server_port}/ "
-              f"({len(devices)} devices)", flush=True)
+        reporter.banner(args.udp_port if live else None,
+                        f"http://127.0.0.1:{http.server_port}/")
         threading.Thread(target=http.serve_forever, daemon=True).start()
         try:
             if live:
-                print("Keep each room empty for its first 200 frames.", flush=True)
-                with UDPReceiver(port=args.udp_port) as rx:
-                    while True:
-                        try:
-                            frame, address = rx.recv_with_peer()
-                        except FrameParseError:
-                            with monitor.lock:
-                                monitor.rejected += 1
-                            continue
-                        monitor.feed(frame, address, time.monotonic())
+                run_live(monitor, reporter, args.udp_port)
             else:
                 deadline = time.monotonic()
                 for batch in simulation(devices):
@@ -114,7 +244,7 @@ def main():
                     deadline += 0.05
                     time.sleep(max(0, deadline - time.monotonic()))
         except KeyboardInterrupt:
-            pass
+            print("\nStopped.", flush=True)
         finally:
             http.shutdown()
 
