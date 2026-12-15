@@ -123,11 +123,10 @@ export function EventLog({ events }: { events: LogEvent[] }) {
 export function Esp32Panel() {
   return <div className="esp32">
     <div className="hw-state"><span className="hw-dot" />
-      <span>Browser simulation<small>Live simulation uses a separate 0–100 browser detector. Replay uses a single recorded Python run.</small></span>
+      <span>Browser simulation<small>This page cannot receive ESP32 frames. The live dashboard is served by the local receiver.</small></span>
     </div>
-    <p>Each room name comes from your device assignments. A signal change can carry across rooms.</p>
-    <p>To use the local Python receiver, choose <strong>Export rooms</strong> and save <code>rooms.json</code> in the project folder. Match each board’s ID to its device and follow the firmware guide.</p>
-    <p>Run <code>python3 rooms.py</code> for a Python simulation or <code>python3 rooms.py --udp-port 5500</code> for configured boards. Open the local address it prints.</p>
-    <p>The board build still needs physical testing. Only use sensors in spaces where everyone has agreed to monitoring.</p>
+    <p>To run on real hardware: flash a board per room, match each board’s ID to <code>rooms.json</code>, then run <code>python3 rooms.py</code> — live mode is the default — and open the local address it prints. The <strong>Connect ESP32</strong> tab walks through every step.</p>
+    <p><code>python3 rooms.py --simulate</code> runs this same receiver view on simulated Python data instead.</p>
+    <p>The firmware compiles for the classic ESP32; physical-board testing is still pending. Only use sensors in spaces where everyone has agreed to monitoring.</p>
   </div>;
 }
