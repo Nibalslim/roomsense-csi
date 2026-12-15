@@ -1,0 +1,67 @@
+/* Room selector and the local Python receiver share the console's controls. */
+:root { --text-3: #606c7e; }
+.breadcrumb span:not(.crumb-sep) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.crumb-site { max-width: 220px; }
+.mode-toggle, .sim-chip { flex-shrink: 0; }
+.tools, .selection { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tools { margin-left: auto; justify-content: flex-end; }
+.rooms { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,205px),1fr)); gap: 12px; margin-bottom: 18px; }
+.room { padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.room h2, .selection h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.room h2 { margin: 0 2px 9px; font-size: 14px; }
+.room svg { color: #5d6d86; flex-shrink: 0; }
+.room, .selection, .editor, .alert-banner, .event, .receiver { overflow-wrap: anywhere; }
+.device { display: block; width: 100%; font-size: 13px; background: #f7f9fc; padding: 10px; text-align: left; border: 1px solid transparent; border-radius: 5px; color: var(--text); }
+button.device:hover { border-color: #97baf6; }
+.device[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 .5px var(--accent); }
+.room:has(.device[aria-pressed=true]) h2 svg { color: var(--accent); }
+.device + .device { margin-top: 8px; }
+.device-name, .reading { display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; font-weight: 550; }
+.reading { margin-top: 8px; font-size: 12px; }
+.reading i { display: inline-block; background: currentColor; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+.device small, .selection small { font: 11.5px var(--mono); font-variant-numeric: tabular-nums; color: #526177; }
+.selection { margin-bottom: 10px; }
+.selection h2 { flex-wrap: wrap; }
+.selection h2 span { color: #8a96a8; font-weight: 400; }
+.selection .btn { min-height: 30px; padding: 5px 10px; font-size: 12px; }
+.editor { max-width: min(440px, 94vw); width: 100%; padding: 22px; border-radius: 10px; border: 1px solid var(--border); color: var(--text); box-shadow: 0 18px 60px #101d3033; }
+.editor::backdrop { background: #10182866; }
+.editor h2 { margin: 0; font-size: 18px; }
+.editor label { display: block; margin: 15px 0 5px; font-size: 13px; font-weight: 600; }
+.editor input { display: block; width: 100%; font: 14px var(--font); color: inherit; border: 1px solid var(--border-strong); border-radius: 5px; padding: 10px; margin-top: 4px; }
+.editor input:read-only { color: var(--text-3); background: var(--surface-2); }
+.editor input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.editor p { font-size: 13px; color: var(--text-2); margin-bottom: 18px; }
+.editor p[role=alert] { color: var(--alert); }
+.editor .btn-danger { margin-right:auto; }
+.suggestions { display:flex; gap: 6px; flex-wrap: wrap; padding-top: 3px; }
+.suggestions button { color: var(--text-2); padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); font-size: 12px; overflow-wrap:anywhere; }
+.suggestions button:hover, .suggestions button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+.receiver { max-width: 1190px; margin: 0 auto; padding: 26px; }
+.receiver h1 { font-size: 20px; margin:0; }
+.receiver .event time { width: 70px; }
+.receiver .event strong { margin-left: auto; text-align: right; }
+.receiver .device p { font-size: 12px; color: var(--text-3); margin: 6px 0 0; }
+@media (max-width: 940px) { .topbar .breadcrumb { display:none; } .topbar-spacer { display:none; } .topbar-inner { justify-content:space-between; } }
+@media (max-width: 760px) {
+  .tools { margin-left:0; justify-content:flex-start; }
+  .rooms { grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px; }
+  .room { padding: 9px; }
+  .room h2 { font-size:13px; gap:6px; }
+  .device { padding:8px; }
+  .device small { font-size:10.5px; }
+  .device-name, .reading { gap:4px; }
+  .topbar-inner { gap: 8px; }
+  .mode-toggle button, .sim-chip { padding:6px 8px; font-size:12px; }
+  .receiver { padding:14px; }
+  .receiver .event { flex-wrap:wrap; }
+  .receiver .event strong { margin-left:0; }
+  .alert-banner p { min-width:0; flex-basis:100%; }
+  .page-head { gap:10px; }
+  .editor { padding:15px; }
+}
+@media (max-width: 360px) {
+  .rooms { grid-template-columns: 1fr; }
+  .panel-head { flex-wrap: wrap; }
+  .alert-banner { gap:8px; }
+}
