@@ -7,12 +7,18 @@ distort the radio channel — with no cameras and no packet inspection.
 Vite + React + TypeScript. Fully static: no backend, deployable to Vercel or
 GitHub Pages as-is.
 
-## Two simulated modes
+## Connect first, simulate second
 
-Both modes display simulated data. The page cannot receive ESP32 data.
-For local receiver input, use the separate Python monitor below.
+The dashboard opens on **Connect ESP32**: step-by-step onboarding for
+running on real hardware (flash, configure, run the local receiver,
+calibrate). A browser page cannot receive UDP frames, so the live
+dashboard is the page `python3 rooms.py` serves on loopback — the
+Connect tab walks the user to it, and the receiver view shows
+waiting → calibrating → live states with frames/sec.
 
-**Live simulation** generates an independent stream for each sensor with a 64-subcarrier
+Two secondary modes display simulated data, labeled as such:
+
+**Try without hardware** generates an independent stream for each sensor with a 64-subcarrier
 baseline and scenario-dependent noise. The browser detector uses static
 offset, motion and dropout features, a 0–100 score, persistence and a
 latched alert. Device faults represent subcarrier dropouts in this mode.
@@ -38,7 +44,8 @@ The original single-room Replay pauses all simulated sensors.
 
 ## Features
 
-- Live simulated CSI stream (~15 fps) generated in the browser
+- Connect-your-ESP32 onboarding as the landing view
+- Simulated CSI stream (~15 fps) generated in the browser (secondary mode)
 - Subcarrier heatmap (64 subcarriers × 16 s, canvas) — click a row to
   inspect that subcarrier
 - Amplitude waveform (mean + selected subcarrier)
@@ -84,7 +91,7 @@ The browser demo uses sample names from `src/sim/defaults.json`. Private
 receiver assignments are separate from the frontend bundle.
 
 Run `python3 rooms.py` from the project root to serve the read-only receiver
-view using simulated Python data. The optional `--udp-port 5500` switches
-the Python process to configured ESP32 senders. This local view polls
+view. Live ESP32 input is the default (UDP 5500; `--udp-port` changes it);
+`--simulate` serves simulated Python data instead. This local view polls
 `/snapshot.json` twice per second. If the receiver stops, readings are
 hidden until it reconnects. The static browser demo cannot ingest UDP.
