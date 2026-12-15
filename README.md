@@ -60,17 +60,33 @@ python3 rooms.py
 ```
 
 Open the printed address (`http://127.0.0.1:8765/`). That page is
-your live dashboard. The console narrates the connection:
-**waiting for device → device connected → calibrating → live**, with a
-frames/second status line every 10 seconds. Power the board on and
-watch it connect.
+your live dashboard. Every device carries an explicit **connection
+state**, in the dashboard (pill, frames/second, last-frame time, time
+in state), in the console (each transition is logged), and in
+`/snapshot.json` (`connection_state`, `frames_per_second`,
+`last_frame_age_s`, `time_in_state_s`, plus a derived `system` status):
+
+| State | Meaning |
+|---|---|
+| **Not connected** | Configured board; no frame has ever arrived |
+| **Connecting** | First frames arriving; stream not stable yet |
+| **Calibrating** | Connected; first 200 frames build the baseline |
+| **Connected · live** | Calibrated, streaming at a healthy rate |
+| **Degraded** | Connected but frames slow/intermittent (gap > 2.5 s) |
+| **Disconnected** | Was connected, then silent for 5 seconds |
+
+Power the board on and watch it go **not connected → connecting →
+calibrating → connected · live**, with a frames/second status line
+every 10 seconds. Connection state is separate from detection
+(empty / presence / movement / intrusion), which is shown once a
+device is live. The state machine lives in `csi/connection.py`.
 
 **5. Calibrate.** Keep each room **empty** for its first 200 frames —
 that builds the empty-room baseline, and whatever is present becomes
 "normal". Then walk in: the room should report movement, still
 presence when you stop, and an intrusion alert on a sudden entry from
-empty. A sensor with no valid frames for five seconds goes offline
-(baseline retained). Restart the receiver and recalibrate after moving
+empty. A sensor silent for five seconds is **disconnected**
+(baseline retained; it reconnects automatically when frames return). Restart the receiver and recalibrate after moving
 a board. Optional Telegram/email intrusion alerts are described below.
 
 **Honest status:** the firmware compiles for the classic ESP32 and the
@@ -83,7 +99,7 @@ spaces where everyone has agreed to it, on a trusted local network.
 
 ### Troubleshooting first connection
 
-- **Stuck on "waiting"** — board and receiver must share a network;
+- **Stuck on "Not connected"** — board and receiver must share a network;
   `RECEIVER_IP` must be the computer's LAN address (not 127.0.0.1);
   check no firewall blocks inbound UDP 5500.
 - **Console ignores frames** — the board's `DEVICE_ID` must match
@@ -104,7 +120,7 @@ No board yet? Two labeled-simulation options:
   `python3 rooms.py --simulate`.
 
 In the simulation you can add/edit/move/remove sensors, simulate one
-going offline, and **Export rooms** to download a `rooms.json` for the
+disconnecting, and **Export rooms** to download a `rooms.json` for the
 real receiver. Sample sensors are Sofa (Living room), Counter
 (Kitchen), Front door (Hallway) and Desk (Office).
 
