@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+node_modules/
+dist/
+*.tsbuildinfo
+
+firmware/csi_local_config.h
+.pio/
+.env
+alerts.json
