@@ -1,0 +1,6 @@
+[
+  {"id":"CSI-01","name":"Sofa","room":"Living room"},
+  {"id":"CSI-02","name":"Counter","room":"Kitchen"},
+  {"id":"CSI-03","name":"Front door","room":"Hallway"},
+  {"id":"CSI-04","name":"Desk","room":"Office"}
+]
